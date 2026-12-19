@@ -1,0 +1,49 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:6dea4c49-b29d-4473-853b-aa0966d59e68",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-19T14:35:49Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "cra-fwcheck",
+          "version": "0.1.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "firmware",
+      "name": "tasmota",
+      "version": "unversioned"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "platformio/${core.platform}",
+      "version": "unpinned",
+      "purl": "pkg:generic/${core.platform}@unpinned",
+      "properties": [
+        {
+          "name": "cra-fwcheck:source",
+          "value": "platformio.ini"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "platformio/platform-espressif8266.zip",
+      "version": "unpinned",
+      "purl": "pkg:generic/https___github.com_tasmota_platform-espressif8266_releases_download_2026.12.00_platform-espressif8266.zip@unpinned",
+      "properties": [
+        {
+          "name": "cra-fwcheck:source",
+          "value": "platformio.ini"
+        }
+      ]
+    }
+  ]
+}

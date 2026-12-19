@@ -1,0 +1,4 @@
+The files in this directory (sdkconfig.defaults, idf_component.yml, CMakeLists.txt) are copied unmodified
+from https://github.com/espressif/esp-matter/tree/main/examples/light
+Copyright Espressif Systems (Shanghai) CO LTD, licensed under the Apache License, Version 2.0:
+http://www.apache.org/licenses/LICENSE-2.0

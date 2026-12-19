@@ -1,0 +1,37 @@
+name: "cra-fwcheck"
+description: "EU CRA / RED EN 18031 readiness checks and CycloneDX SBOM for ESP-IDF, PlatformIO and Zephyr firmware"
+branding:
+  icon: "shield"
+  color: "blue"
+inputs:
+  path:
+    description: "Firmware project directory"
+    default: "."
+  fail-on:
+    description: "Fail the job at or above this severity: critical, high, medium, low, info, never"
+    default: "never"
+  upload-sarif:
+    description: "Upload SARIF to GitHub code scanning (needs security-events: write)"
+    default: "true"
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: pip install "${{ github.action_path }}"
+    - id: scan
+      shell: bash
+      run: |
+        set +e
+        cra-fwcheck "${{ inputs.path }}" -o cra-report --fail-on "${{ inputs.fail-on }}"
+        echo "code=$?" >> "$GITHUB_OUTPUT"
+        cat cra-report/report.md >> "$GITHUB_STEP_SUMMARY"
+    - if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: cra-report/report.sarif
+        category: cra-fwcheck
+    - shell: bash
+      run: exit ${{ steps.scan.outputs.code }}

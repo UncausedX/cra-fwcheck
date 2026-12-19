@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cra-fwcheck"
+version = "0.1.0"
+description = "Offline EU Cyber Resilience Act (CRA) and RED EN 18031 readiness checks + CycloneDX SBOM for ESP-IDF, PlatformIO/Arduino and Zephyr firmware"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{ name = "UncausedX" }]
+keywords = ["cra", "cyber-resilience-act", "en18031", "sbom", "cyclonedx", "esp32", "esp-idf", "zephyr", "platformio", "firmware", "iot", "security"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+  "Topic :: Software Development :: Embedded Systems",
+  "Environment :: Console",
+]
+
+[project.urls]
+Homepage = "https://github.com/UncausedX/cra-fwcheck"
+Issues = "https://github.com/UncausedX/cra-fwcheck/issues"
+
+[project.scripts]
+cra-fwcheck = "cra_fwcheck.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
