@@ -10,7 +10,7 @@ from .model import Component, Finding, ScanResult
 
 SKIP_DIRS = {".git", "build", ".pio", "managed_components", "node_modules", ".venv", "venv",
              "__pycache__", ".idea", ".vscode", "dist", "out", "esp-idf", "zephyr-sdk"}
-SOURCE_EXT = {".h", ".hpp", ".c", ".cc", ".cpp", ".ino", ".ini", ".conf", ".yml", ".yaml", ".cfg"}
+SOURCE_EXT = {".h", ".hpp", ".c", ".cc", ".cpp", ".ino", ".ini", ".conf", ".yml", ".yaml", ".cfg", ".ioc"}
 MAX_FILE_BYTES = 2_000_000
 
 # Annex I Part I(2) letters of Regulation (EU) 2024/2847 (indicative mapping only)
@@ -109,6 +109,13 @@ class Scanner:
         if prj:
             self.res.project_types.append("zephyr")
             self.check_zephyr(prj)
+        ioc = [p for p in files if p.suffix.lower() == ".ioc"]
+        mbed = [p for p in files if "mbedtls" in p.name.lower() and p.suffix.lower() == ".h"]
+        frtos = [p for p in files if p.name.lower() == "freertosconfig.h"]
+        if ioc or mbed or frtos:
+            if ioc:
+                self.res.project_types.append("stm32cube")
+            self.check_stm32_mbedtls_freertos(ioc, mbed, frtos)
 
         self.check_sources([p for p in files if p.suffix.lower() in SOURCE_EXT])
         self.check_governance(names)
@@ -286,6 +293,68 @@ class Scanner:
                 self.add("ZEP-DBG-001", "medium", "Zephyr shell enabled",
                          "An interactive shell is compiled in; disable it or protect it for production.",
                          p, cfg["CONFIG_SHELL"][1], "CONFIG_SHELL=y", "CONFIG_SHELL=n in prod overlay", "j", "GEC")
+            if cfg.get("CONFIG_BT_PERIPHERAL", ("n",))[0] == "y" and cfg.get("CONFIG_BT_SMP", ("n",))[0] != "y":
+                self.add("ZEP-BT-001", "high", "BLE peripheral enabled without Security Manager Protocol (SMP)",
+                         "Without CONFIG_BT_SMP=y, Bluetooth LE bonding/encryption is disabled.",
+                         p, cfg["CONFIG_BT_PERIPHERAL"][1], "CONFIG_BT_PERIPHERAL=y (CONFIG_BT_SMP not set)",
+                         "CONFIG_BT_SMP=y", "e", "SCM")
+            sb_key = cfg.get("CONFIG_SB_SIGNING_KEY_FILE")
+            if sb_key and re.search(r"root-(rsa|ec|ed25519)|sample|default", sb_key[0], re.I):
+                self.add("ZEP-SB-003", "critical", "nRF sysbuild uses a sample/default signing key",
+                         "Sample signing keys are public; production firmware must use an HSM or private key outside git.",
+                         p, sb_key[1], f"CONFIG_SB_SIGNING_KEY_FILE={sb_key[0]}",
+                         "Generate a private production signing key and inject it from CI secrets.", "f", "SUM")
+
+    # ---------------------------------------- STM32Cube / mbedTLS / FreeRTOS
+    def check_stm32_mbedtls_freertos(self, ioc_files: list[Path], mbed_files: list[Path], frtos_files: list[Path]) -> None:
+        for p in ioc_files:
+            text = _read(p)
+            m_dev = re.search(r"^Mcu\.Name=([^\r\n]+)", text, flags=re.M)
+            m_fw = re.search(r"^ProjectManager\.FirmwarePackage=([^\r\n]+)", text, flags=re.M)
+            if m_fw:
+                pkg = m_fw.group(1).strip()
+                parts = pkg.split("V")
+                name = parts[0].strip(" _-") or "STM32Cube"
+                ver = parts[1] if len(parts) > 1 else "unpinned"
+                self.res.components.append(Component(name, ver, _purl(f"st/{name}", ver), _rel(self.root, p)))
+            elif m_dev:
+                self.res.components.append(Component(m_dev.group(1), "hw-target", _purl(f"st/{m_dev.group(1)}", "hw"), _rel(self.root, p)))
+            for i, ln in enumerate(text.splitlines(), 1):
+                if re.search(r"SYS_JTCK-SWCLK|SYS_JTMS-SWDIO|SYS\.Mode=.*Serial_Wire|SYS\.Mode=.*JTAG", ln):
+                    self.add("STM-DBG-001", "medium", "STM32 SWD/JTAG debug pins enabled in CubeMX config",
+                             "Keep SWD/JTAG locked in production via Option Bytes (RDP Level 2 or Level 1 + TZ/SBSFU).",
+                             p, i, ln, "Configure Option Bytes RDP Level 1/2 (or OEMiROT/SBSFU) on the production programmer.",
+                             "j", "GEC")
+                    break
+
+        for p in mbed_files:
+            text = _read(p)
+            self.res.components.append(Component("mbedtls", "configured-in-header", "pkg:github/Mbed-TLS/mbedtls", _rel(self.root, p)))
+            for i, ln in enumerate(text.splitlines(), 1):
+                s = ln.strip()
+                if s.startswith("//") or s.startswith("/*"):
+                    continue
+                if re.match(r"^#\s*define\s+MBEDTLS_SSL_PROTO_TLS1(?:_1)?\b", s):
+                    self.add("CRY-TLS-001", "high", "Deprecated TLS 1.0 / 1.1 enabled in mbedTLS",
+                             "TLS 1.0 and 1.1 are deprecated; EN 18031 and CRA expect modern cryptography (TLS 1.2/1.3).",
+                             p, i, s, "Comment out MBEDTLS_SSL_PROTO_TLS1 / MBEDTLS_SSL_PROTO_TLS1_1; keep TLS 1.2/1.3.",
+                             "e", "CRY")
+                if re.match(r"^#\s*define\s+MBEDTLS_(?:DES_C|ARC4_C)\b", s):
+                    self.add("CRY-WEAK-001", "high", "Broken symmetric cipher (DES/3DES/RC4) enabled in mbedTLS",
+                             "Legacy ciphers fail EN 18031 CRY best-practice checks.",
+                             p, i, s, "Disable MBEDTLS_DES_C and MBEDTLS_ARC4_C; use AES-GCM / ChaCha20-Poly1305.",
+                             "e", "CRY")
+
+        for p in frtos_files:
+            text = _read(p)
+            self.res.components.append(Component("FreeRTOS-Kernel", "configured-in-header", "pkg:github/FreeRTOS/FreeRTOS-Kernel", _rel(self.root, p)))
+            m_ovf = re.search(r"^\s*#\s*define\s+configCHECK_FOR_STACK_OVERFLOW\s+(\d+)", text, flags=re.M)
+            if not m_ovf or m_ovf.group(1) == "0":
+                ln = text[:m_ovf.start()].count("\n") + 1 if m_ovf else None
+                self.add("RTOS-MEM-001", "medium", "FreeRTOS stack overflow checking disabled",
+                         "Memory corruption / stack overflows are a top embedded attack vector.",
+                         p, ln, m_ovf.group(0).strip() if m_ovf else "configCHECK_FOR_STACK_OVERFLOW not set",
+                         "#define configCHECK_FOR_STACK_OVERFLOW 2", "f", "GEC")
 
     # ------------------------------------------------------- source patterns
     CRED_DEFINE = re.compile(

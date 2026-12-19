@@ -60,21 +60,37 @@ def test_arduino_patterns(tmp_path):
     assert any(c.name == "knolleary/PubSubClient" for c in res.components)
 
 
-def test_zephyr_sample_key(tmp_path):
+def test_zephyr_sample_key_and_ble_smp(tmp_path):
     write(tmp_path, "prj.conf",
           "CONFIG_BOOTLOADER_MCUBOOT=y\n"
-          'CONFIG_MCUBOOT_SIGNATURE_KEY_FILE="bootloader/mcuboot/root-rsa-2048.pem"\nCONFIG_SHELL=y\n')
+          'CONFIG_MCUBOOT_SIGNATURE_KEY_FILE="bootloader/mcuboot/root-rsa-2048.pem"\n'
+          "CONFIG_BT_PERIPHERAL=y\nCONFIG_SHELL=y\n")
     res = scan(tmp_path)
-    assert {"ZEP-SB-001", "ZEP-DBG-001"} <= ids(res)
+    assert {"ZEP-SB-001", "ZEP-DBG-001", "ZEP-BT-001"} <= ids(res)
     assert "ZEP-SB-002" not in ids(res)
+
+
+def test_stm32_mbedtls_freertos(tmp_path):
+    write(tmp_path, "board.ioc",
+          "Mcu.Name=STM32F407VGTx\nProjectManager.FirmwarePackage=STM32Cube FW_F4 V1.28.0\n"
+          "PA13.Signal=SYS_JTMS-SWDIO\n")
+    write(tmp_path, "Inc/mbedtls_config.h",
+          "#define MBEDTLS_SSL_PROTO_TLS1_1\n#define MBEDTLS_DES_C\n")
+    write(tmp_path, "Inc/FreeRTOSConfig.h",
+          "#define configCHECK_FOR_STACK_OVERFLOW 0\n")
+    res = scan(tmp_path)
+    assert "stm32cube" in res.project_types
+    assert {"STM-DBG-001", "CRY-TLS-001", "CRY-WEAK-001", "RTOS-MEM-001"} <= ids(res)
+    assert any(c.name == "STM32Cube FW_F4" and c.version == "1.28.0" for c in res.components)
 
 
 def test_cli_outputs_and_fail_on(tmp_path):
     write(tmp_path, "proj/sdkconfig.defaults", "CONFIG_ESP_TLS_INSECURE=y\n")
     out = tmp_path / "out"
-    assert main([str(tmp_path / "proj"), "-o", str(out), "-q", "--templates", "example.com"]) == 0
+    assert main([str(tmp_path / "proj"), "-o", str(out), "-q", "--templates", "example.com", "--annex7"]) == 0
     assert main([str(tmp_path / "proj"), "-o", str(out), "-q", "--fail-on", "high"]) == 1
-    for name in ("report.md", "report.json", "report.sarif", "sbom.cdx.json", "SECURITY.md", "security.txt"):
+    for name in ("report.md", "report.json", "report.sarif", "sbom.cdx.json",
+                 "SECURITY.md", "security.txt", "CRA_ANNEX_VII_CHECKLIST.md"):
         assert (out / name).exists()
     sarif = json.loads((out / "report.sarif").read_text(encoding="utf-8"))
     assert sarif["version"] == "2.1.0" and sarif["runs"][0]["results"]

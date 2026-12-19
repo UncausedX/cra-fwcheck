@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import __version__
 from .model import SEV_RANK, SEVERITIES
-from .report import security_md, security_txt, to_cyclonedx, to_json, to_markdown, to_sarif
+from .report import annex7_checklist, security_md, security_txt, to_cyclonedx, to_json, to_markdown, to_sarif
 from .scanner import scan
 
 
@@ -20,6 +20,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="exit non-zero if any finding is at or above this severity (for CI)")
     ap.add_argument("--cve", action="store_true", help="online: look up candidate CVEs (NVD) and CISA KEV")
     ap.add_argument("--templates", metavar="DOMAIN", help="also write SECURITY.md and security.txt for DOMAIN")
+    ap.add_argument("--annex7", action="store_true", help="also write a CRA Annex VII technical-file starter checklist")
     ap.add_argument("--product", help="product name used in the SBOM")
     ap.add_argument("-q", "--quiet", action="store_true")
     ap.add_argument("--version", action="version", version=f"cra-fwcheck {__version__}")
@@ -44,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.templates:
         (out / "SECURITY.md").write_text(security_md(a.templates), encoding="utf-8")
         (out / "security.txt").write_text(security_txt(a.templates), encoding="utf-8")
+    if a.annex7:
+        (out / "CRA_ANNEX_VII_CHECKLIST.md").write_text(annex7_checklist(res, a.product), encoding="utf-8")
 
     if not a.quiet:
         print(f"cra-fwcheck {__version__}: {res.files_scanned} files, detected {', '.join(res.project_types) or 'generic'}")

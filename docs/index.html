@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cra-fwcheck — Free Offline EU CRA &amp; EN 18031 Embedded Firmware Checker</title>
+<meta name="description" content="Check ESP-IDF, STM32, PlatformIO/Arduino and Zephyr firmware configs for EU Cyber Resilience Act (CRA) and RED EN 18031 gaps + generate CycloneDX 1.5 SBOM directly in your browser. Zero upload.">
+<style>
+  :root {
+    --bg: #0b1020; --panel: #121931; --panel-2: #182240; --border: #26345d;
+    --text: #e7ecf7; --muted: #9aa7c7; --accent: #4f8cff; --accent-h: #6ca0ff;
+    --crit: #ff5c6c; --high: #ff9843; --med: #f6c945; --ok: #3ad29f;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.55; }
+  a { color: var(--accent-h); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 18px 64px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--border); padding-bottom: 18px; }
+  .brand { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+  .pill { font-size: 0.76rem; padding: 3px 9px; border-radius: 999px; background: rgba(58,210,159,0.14); color: var(--ok); border: 1px solid rgba(58,210,159,0.35); font-weight: 600; }
+  .nav { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+  .btn:hover { border-color: var(--accent); background: #1e2c52; text-decoration: none; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-h); }
+  .hero { margin: 24px 0 20px; }
+  .hero h1 { margin: 0 0 10px; font-size: clamp(1.55rem, 3vw, 2.2rem); line-height: 1.22; }
+  .hero p { margin: 0; color: var(--muted); max-width: 780px; }
+  .deadlines { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 18px 0 24px; }
+  .dcard { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .dcard .dt { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--high); }
+  .dcard .dt.future { color: var(--med); }
+  .dcard .desc { font-size: 0.86rem; color: var(--text); margin-top: 4px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select, input[type="text"] { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 0.86rem; }
+  textarea { width: 100%; min-height: 210px; background: #070b16; color: #dce6ff; border: 1px solid var(--border); border-radius: 9px; padding: 12px; font-family: var(--mono); font-size: 0.84rem; resize: vertical; }
+  .drop { border: 1.5px dashed var(--border); border-radius: 9px; padding: 12px 14px; text-align: center; color: var(--muted); font-size: 0.86rem; margin-bottom: 10px; cursor: pointer; }
+  .drop.over { border-color: var(--accent); background: rgba(79,140,255,0.08); color: var(--text); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 12px; }
+  .kpi .v { font-size: 1.5rem; font-weight: 700; }
+  .kpi .l { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
+  .c-crit { color: var(--crit); } .c-high { color: var(--high); } .c-med { color: var(--med); } .c-ok { color: var(--ok); }
+  .finding { border: 1px solid var(--border); border-left-width: 4px; border-radius: 9px; padding: 12px 14px; margin-bottom: 10px; background: rgba(255,255,255,0.015); }
+  .finding.critical { border-left-color: var(--crit); }
+  .finding.high { border-left-color: var(--high); }
+  .finding.medium { border-left-color: var(--med); }
+  .finding.low { border-left-color: var(--accent); }
+  .fhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .tag { font-family: var(--mono); font-size: 0.74rem; padding: 2px 7px; border-radius: 5px; font-weight: 700; }
+  .tag.critical { background: rgba(255,92,108,0.18); color: var(--crit); }
+  .tag.high { background: rgba(255,152,67,0.18); color: var(--high); }
+  .tag.medium { background: rgba(246,201,69,0.16); color: var(--med); }
+  .tag.low { background: rgba(79,140,255,0.18); color: var(--accent-h); }
+  .loc { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+  .maps { font-size: 0.8rem; color: var(--muted); margin: 5px 0; }
+  pre.fix { background: #070b16; border: 1px solid var(--border); border-radius: 7px; padding: 9px 11px; font-family: var(--mono); font-size: 0.8rem; overflow-x: auto; margin: 8px 0 0; color: #bfe8d5; }
+  .cli-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #070b16; border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; font-family: var(--mono); font-size: 0.84rem; }
+  footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <span>cra-fwcheck</span>
+      <span class="pill">100% Client-Side • Zero Upload</span>
+    </div>
+    <div class="nav">
+      <a class="btn" href="https://github.com/UncausedX/cra-fwcheck" target="_blank" rel="noopener">GitHub Repo &amp; CLI</a>
+      <a class="btn btn-primary" href="https://github.com/UncausedX/cra-fwcheck/issues/1" target="_blank" rel="noopener">Request SDK / Team Version</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>Check your ESP32, STM32 &amp; Zephyr firmware against EU CRA &amp; EN 18031 in 1 second</h1>
+    <p>Drop or paste <code>sdkconfig</code>, <code>platformio.ini</code>, <code>my_user_config.h</code>, <code>prj.conf</code>, <code>*.ioc</code> or <code>mbedtls_config.h</code> — no proprietary C business logic needed. Runs locally in your browser; nothing is ever sent to any server.</p>
+  </section>
+
+  <section class="deadlines">
+    <div class="dcard"><div class="dt">IN FORCE • 1 Aug 2025</div><div class="desc"><strong>RED EN 18031-1/-2/-3</strong> mandatory for EU radio/IoT devices (Amazon EU actively enforcing)</div></div>
+    <div class="dcard"><div class="dt">IN FORCE • 11 Sep 2026</div><div class="desc"><strong>EU CRA Article 14</strong> mandatory 24h ENISA reporting for actively exploited vulnerabilities</div></div>
+    <div class="dcard"><div class="dt future" id="craCountdown">11 Dec 2027</div><div class="desc"><strong>EU CRA Full CE Marking</strong> (Annex I, CycloneDX/SPDX SBOM, Annex VII technical file)</div></div>
+  </section>
+
+  <section class="card">
+    <div class="toolbar">
+      <div class="group">
+        <button class="btn" onclick="loadExample('esp')">Load Real ESP-Matter Example</button>
+        <button class="btn" onclick="loadExample('tasmota')">Load Real Tasmota Example</button>
+        <button class="btn" onclick="loadExample('stm32')">Load STM32 + Zephyr Example</button>
+      </div>
+      <div class="group">
+        <label style="font-size:0.82rem;color:var(--muted)">Filename:</label>
+        <input id="filename" type="text" value="sdkconfig.defaults" style="width:175px">
+        <button class="btn btn-primary" onclick="runAudit()">Run Check</button>
+      </div>
+    </div>
+
+    <div id="dropzone" class="drop" onclick="document.getElementById('fileInput').click()">
+      Drop local firmware config file(s) here, or click to select (<code>sdkconfig*</code>, <code>platformio.ini</code>, <code>prj.conf</code>, <code>*.ioc</code>, <code>*.h</code>) — processed 100% locally in browser memory
+      <input id="fileInput" type="file" multiple style="display:none">
+    </div>
+
+    <textarea id="codeInput" spellcheck="false" placeholder="Paste sdkconfig.defaults, platformio.ini, my_user_config.h, prj.conf, board.ioc, or mbedtls_config.h here..."></textarea>
+  </section>
+
+  <section id="resultsSection" class="card" style="display:none">
+    <div class="toolbar">
+      <h2 style="margin:0;font-size:1.1rem">Pre-Audit Findings</h2>
+      <div class="group">
+        <button class="btn" onclick="downloadReport()">Download report.md</button>
+        <button class="btn" onclick="downloadSbom()">Download CycloneDX 1.5 SBOM</button>
+        <button class="btn" onclick="downloadSecurityTxt()">Download security.txt</button>
+      </div>
+    </div>
+    <div id="kpis" class="kpis"></div>
+    <div id="findingsList"></div>
+  </section>
+
+  <section class="card">
+    <h3 style="margin:0 0 10px;font-size:1rem">Run full multi-file scan, SARIF GitHub Action &amp; live NVD/CISA-KEV CVE triage locally</h3>
+    <div class="cli-box">
+      <code id="cliCmd">pip install git+https://github.com/UncausedX/cra-fwcheck &amp;&amp; cra-fwcheck . --annex7 --templates yourdomain.com</code>
+      <button class="btn" onclick="copyCli()">Copy CLI</button>
+    </div>
+  </section>
+
+  <footer>
+    <strong>Disclaimer:</strong> Automated engineering pre-check only — not a conformity assessment, legal advice, or a Notified Body certificate. Clause mappings are indicative. The manufacturer remains responsible for the EU Declaration of Conformity.<br>
+    Open-source MIT • <a href="https://github.com/UncausedX/cra-fwcheck" target="_blank" rel="noopener">github.com/UncausedX/cra-fwcheck</a>
+  </footer>
+</div>
+
+<script>
+const EXAMPLES = {
+  esp: {
+    name: "sdkconfig.defaults",
+    text: `# Excerpt from Espressif official esp-matter examples/light (Apache-2.0)
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_LWIP_IPV6_AUTOCONFIG=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_ENABLE_CHIP_SHELL=y
+CONFIG_ENABLE_WIFI_AP=n
+CONFIG_ENABLE_OTA_REQUESTOR=y
+CONFIG_MBEDTLS_HKDF_C=y`
+  },
+  tasmota: {
+    name: "my_user_config.h",
+    text: `// Excerpt from Tasmota v16.0 default smart-plug config (demo of shipping unchanged defaults)
+#define WIFI_AP_PASSPHRASE     ""
+#define MQTT_PORT              1883
+#define MQTT_USER              "DVES_USER"
+#define MQTT_PASS              "DVES_PASS"
+#define MQTT_TLS_ENABLED       false
+#define WEB_SERVER             2
+#define WEB_PASSWORD           ""
+#define OTA_URL                "http://ota.tasmota.com/tasmota32/release/tasmota32.bin"`
+  },
+  stm32: {
+    name: "prj.conf + mbedtls_config.h",
+    text: `# Zephyr / nRF + STM32 mbedTLS / FreeRTOS combined sample
+CONFIG_BOOTLOADER_MCUBOOT=y
+CONFIG_MCUBOOT_SIGNATURE_KEY_FILE="bootloader/mcuboot/root-rsa-2048.pem"
+CONFIG_BT_PERIPHERAL=y
+CONFIG_SHELL=y
+ProjectManager.FirmwarePackage=STM32Cube FW_F4 V1.28.0
+PA13.Signal=SYS_JTMS-SWDIO
+#define MBEDTLS_SSL_PROTO_TLS1_1
+#define MBEDTLS_DES_C
+#define configCHECK_FOR_STACK_OVERFLOW 0`
+  }
+};
+
+// Live CRA countdown
+(function() {
+  const target = new Date("2027-12-11T00:00:00Z");
+  const days = Math.ceil((target - new Date()) / 86400000);
+  const el = document.getElementById("craCountdown");
+  if (days > 0) el.textContent = `${days} DAYS LEFT • 11 Dec 2027`;
+})();
+
+let lastAudit = null;
+let loadedFiles = null;
+
+const dz = document.getElementById("dropzone");
+const fi = document.getElementById("fileInput");
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("over"); handleFiles(e.dataTransfer.files); });
+fi.addEventListener("change", e => handleFiles(e.target.files));
+
+async function handleFiles(fileList) {
+  const arr = [];
+  for (const f of fileList) {
+    if (f.size <= 2_000_000) arr.push({ name: f.name, text: await f.text() });
+  }
+  if (!arr.length) return;
+  loadedFiles = arr;
+  document.getElementById("filename").value = arr.map(x => x.name).join(", ");
+  document.getElementById("codeInput").value = arr[0].text;
+  runAudit(arr);
+}
+
+function loadExample(key) {
+  loadedFiles = null;
+  document.getElementById("filename").value = EXAMPLES[key].name;
+  document.getElementById("codeInput").value = EXAMPLES[key].text;
+  runAudit();
+}
+
+function analyzeFiles(files) {
+  const findings = [];
+  const comps = [];
+  const add = (id, sev, title, detail, file, line, ev, fix, cra, en) =>
+    findings.push({ id, sev, title, detail, file, line, ev: (ev || "").trim().slice(0, 180), fix, cra, en });
+
+  const allText = files.map(f => f.text).join("\n");
+  const isIdf = files.some(f => /sdkconfig/i.test(f.name)) || /CONFIG_ESP|CONFIG_MBEDTLS|CONFIG_LWIP|CONFIG_ENABLE_OTA_REQUESTOR/.test(allText);
+
+  if (isIdf) {
+    const cfg = {};
+    for (const f of files) {
+      f.text.split(/\r?\n/).forEach((ln, idx) => {
+        const s = ln.trim();
+        const m = s.match(/^(CONFIG_\w+)=(.+)$/);
+        if (m) cfg[m[1]] = { v: m[2].replace(/^"|"$/g, ""), line: idx + 1, file: f.name };
+      });
+    }
+    const anchor = files[0].name;
+    const on = k => cfg[k] && cfg[k].v === "y";
+    const at = k => cfg[k] ? [cfg[k].file, cfg[k].line, `${k}=${cfg[k].v}`] : [anchor, null, `${k} not set`];
+
+    comps.push({ name: "esp-idf", version: "5.x", purl: "pkg:github/espressif/esp-idf@5.x", source: anchor });
+    if (/CONFIG_MBEDTLS/.test(allText)) comps.push({ name: "mbedtls", version: "esp-idf-bundled", purl: "pkg:github/Mbed-TLS/mbedtls", source: anchor });
+    if (/CONFIG_LWIP/.test(allText)) comps.push({ name: "lwip", version: "esp-idf-bundled", purl: "pkg:generic/lwip", source: anchor });
+    if (on("CONFIG_BT_NIMBLE_ENABLED")) comps.push({ name: "apache-mynewt-nimble", version: "esp-idf-bundled", purl: "pkg:github/apache/mynewt-nimble", source: anchor });
+
+    if (!on("CONFIG_SECURE_BOOT"))
+      add("IDF-SB-001","critical","Hardware Secure Boot is not enabled","Unsigned images can be flashed and executed.",...at("CONFIG_SECURE_BOOT"),"CONFIG_SECURE_BOOT=y\nCONFIG_SECURE_BOOT_V2_ENABLED=y\n# Note: burns eFuses irreversibly — test on a dev board first","CRA Annex I.I(2)(f)","EN 18031-1 SUM");
+    if (!on("CONFIG_SECURE_FLASH_ENC_ENABLED"))
+      add("IDF-FE-001","critical","Flash Encryption is not enabled","Firmware & Wi-Fi/cloud secrets in external SPI flash can be dumped in plaintext.",...at("CONFIG_SECURE_FLASH_ENC_ENABLED"),"CONFIG_SECURE_FLASH_ENC_ENABLED=y\nCONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y","CRA Annex I.I(2)(e)","EN 18031-1 SSM");
+    if (!on("CONFIG_NVS_ENCRYPTION"))
+      add("IDF-NVS-001","high","NVS encryption is not enabled","Credentials in NVS remain unencrypted at rest.",...at("CONFIG_NVS_ENCRYPTION"),"CONFIG_NVS_ENCRYPTION=y","CRA Annex I.I(2)(e)","EN 18031-1 SSM");
+    if (on("CONFIG_ENABLE_OTA_REQUESTOR") && !on("CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK"))
+      add("IDF-OTA-001","high","OTA enabled without anti-rollback","Devices can be downgraded to older vulnerable firmware.",...at("CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK"),"CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y\nCONFIG_BOOTLOADER_APP_ANTI_ROLLBACK=y","CRA Annex I.I(2)(c)","EN 18031-1 SUM");
+    if (on("CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP"))
+      add("IDF-OTA-002","critical","OTA over plain HTTP is allowed","Firmware updates can be tampered with in transit.",...at("CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP"),"CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=n","CRA Annex I.I(2)(f)","EN 18031-1 SUM");
+    if (on("CONFIG_ESP_TLS_INSECURE") || on("CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY"))
+      add("IDF-TLS-001","critical","TLS server certificate verification is disabled","Trivial MITM against cloud endpoints.",...at("CONFIG_ESP_TLS_INSECURE"),"CONFIG_ESP_TLS_INSECURE=n\nCONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y","CRA Annex I.I(2)(e)","EN 18031-1 SCM");
+    if (on("CONFIG_ENABLE_CHIP_SHELL"))
+      add("IDF-DBG-001","medium","Matter/CHIP debug shell enabled","Disable interactive shells in production builds.",...at("CONFIG_ENABLE_CHIP_SHELL"),"CONFIG_ENABLE_CHIP_SHELL=n","CRA Annex I.I(2)(j)","EN 18031-1 GEC");
+    if (!on("CONFIG_SECURE_DISABLE_ROM_DL_MODE") && !on("CONFIG_SECURE_ENABLE_SECURE_ROM_DL_MODE"))
+      add("IDF-ROM-001","medium","UART ROM download mode not restricted","Restrict ROM serial bootloader in production.",...at("CONFIG_SECURE_ENABLE_SECURE_ROM_DL_MODE"),"CONFIG_SECURE_ENABLE_SECURE_ROM_DL_MODE=y","CRA Annex I.I(2)(j)","EN 18031-1 GEC");
+  }
+
+  for (const f of files) {
+    const lines = f.text.split(/\r?\n/);
+    let hasZepBt = false, hasZepSmp = false, zepBtLine = null;
+    lines.forEach((ln, idx) => {
+      const i = idx + 1, s = ln.trim();
+      if (!s || s.startsWith("//")) return;
+      const mc = s.match(/^#\s*define\s+(\w*(?:PASS|PASSWORD|SECRET|TOKEN|API_?KEY)\w*)\s+"([^"]+)"/i);
+      if (mc && !/^(password|pass|secret|token)$/i.test(mc[2]) && !mc[1].startsWith("D_"))
+        add("SRC-CRED-001","critical",`Hardcoded credential in ${mc[1]}`,"Universal factory default secrets fail EN 18031 AUM and CRA Annex I(2)(b).",f.name,i,s,`Provision unique per-device secret at factory flash (remove "${mc[2]}")`,"CRA Annex I.I(2)(b)","EN 18031-1 AUM");
+      if (/^#\s*define\s+\w*(?:WEB|ADMIN|HTTP)\w*PASS\w*\s+""/i.test(s))
+        add("SRC-AUTH-001","high","Empty default admin/web password","Admin interface exposed without authentication.",f.name,i,s,"Require unique password or disable unauthenticated HTTP admin UI","CRA Annex I.I(2)(d)","EN 18031-1 ACM");
+      if (/^#\s*define\s+WIFI_AP_PASSPHRASE\s+""/i.test(s))
+        add("SRC-NET-001","high","Open unencrypted Wi-Fi provisioning SoftAP","Onboarding AP has an empty passphrase.",f.name,i,s,"Use per-device WPA2 passphrase printed on QR label","CRA Annex I.I(2)(e)","EN 18031-1 SCM");
+      if (/\.setInsecure\s*\(\s*\)|MBEDTLS_SSL_VERIFY_NONE/.test(s))
+        add("SRC-TLS-001","critical","TLS peer certificate validation disabled","Accepts any untrusted server certificate.",f.name,i,s,"Enable CA certificate validation (MBEDTLS_SSL_VERIFY_REQUIRED / setCACert)","CRA Annex I.I(2)(e)","EN 18031-1 SCM");
+      if (/"http:\/\/[^"\s]*(ota|firmware|update)[^"\s]*"/i.test(s))
+        add("SRC-OTA-001","critical","Firmware update URL uses plain HTTP","Updates can be replaced in transit.",f.name,i,s,"Serve signed images over HTTPS only","CRA Annex I.I(2)(f)","EN 18031-1 SUM");
+      if (/\bMQTT_PORT\s+1883\b|"mqtt:\/\//.test(s))
+        add("SRC-MQTT-001","high","Plaintext MQTT (port 1883)","Credentials & telemetry sent unencrypted.",f.name,i,s,"Switch to MQTTS (port 8883) with TLS certificate verification","CRA Annex I.I(2)(e)","EN 18031-1 SCM");
+      if (/^#\s*define\s+MQTT_TLS_ENABLED\s+false\b/.test(s))
+        add("SRC-MQTT-002","high","MQTT TLS disabled by default","Enable TLS by default in shipping config.",f.name,i,s,"#define USE_MQTT_TLS\n#define MQTT_TLS_ENABLED true","CRA Annex I.I(2)(e)","EN 18031-1 SCM");
+      if (/CONFIG_MCUBOOT_SIGNATURE_KEY_FILE=.*root-(rsa|ec|ed25519)/i.test(s))
+        add("ZEP-SB-001","critical","MCUboot signs images with public sample key","Anyone can sign firmware accepted by your device.",f.name,i,s,"Generate private key via `imgtool keygen` and keep outside git","CRA Annex I.I(2)(f)","EN 18031-1 SUM");
+      if (/^CONFIG_SHELL=y\b/.test(s))
+        add("ZEP-DBG-001","medium","Zephyr shell enabled","Disable interactive shell in production overlay.",f.name,i,s,"CONFIG_SHELL=n","CRA Annex I.I(2)(j)","EN 18031-1 GEC");
+      if (/^CONFIG_BT_PERIPHERAL=y\b/.test(s)) { hasZepBt = true; zepBtLine = i; }
+      if (/^CONFIG_BT_SMP=y\b/.test(s)) hasZepSmp = true;
+      const mf = s.match(/^ProjectManager\.FirmwarePackage=(.+)$/);
+      if (mf) comps.push({ name: mf[1].trim(), version: "cube-pkg", purl: `pkg:generic/st/${encodeURIComponent(mf[1].trim())}`, source: f.name });
+      if (/SYS_JTCK-SWCLK|SYS_JTMS-SWDIO/.test(s))
+        add("STM-DBG-001","medium","STM32 SWD/JTAG debug pins enabled","Lock SWD/JTAG in production via Option Bytes RDP Level 1/2.",f.name,i,s,"Set Option Bytes RDP Level 1/2 (or OEMiROT/SBSFU) at production flash","CRA Annex I.I(2)(j)","EN 18031-1 GEC");
+      if (/^#\s*define\s+MBEDTLS_SSL_PROTO_TLS1(?:_1)?\b/.test(s))
+        add("CRY-TLS-001","high","Deprecated TLS 1.0 / 1.1 enabled in mbedTLS","Use TLS 1.2/1.3 only.",f.name,i,s,"Disable MBEDTLS_SSL_PROTO_TLS1 and MBEDTLS_SSL_PROTO_TLS1_1","CRA Annex I.I(2)(e)","EN 18031-1 CRY");
+      if (/^#\s*define\s+MBEDTLS_(?:DES_C|ARC4_C)\b/.test(s))
+        add("CRY-WEAK-001","high","Broken cipher (DES/3DES/RC4) enabled in mbedTLS","Legacy ciphers fail EN 18031 CRY checks.",f.name,i,s,"Disable MBEDTLS_DES_C / MBEDTLS_ARC4_C; use AES-GCM","CRA Annex I.I(2)(e)","EN 18031-1 CRY");
+      if (/^#\s*define\s+configCHECK_FOR_STACK_OVERFLOW\s+0\b/.test(s))
+        add("RTOS-MEM-001","medium","FreeRTOS stack overflow checking disabled","Enable stack overflow detection to harden memory safety.",f.name,i,s,"#define configCHECK_FOR_STACK_OVERFLOW 2","CRA Annex I.I(2)(f)","EN 18031-1 GEC");
+    });
+    if (hasZepBt && !hasZepSmp)
+      add("ZEP-BT-001","high","Zephyr BLE peripheral enabled without SMP","Bluetooth LE encryption/bonding is disabled.",f.name,zepBtLine,"CONFIG_BT_PERIPHERAL=y (CONFIG_BT_SMP missing)","CONFIG_BT_SMP=y","CRA Annex I.I(2)(e)","EN 18031-1 SCM");
+  }
+
+  add("GOV-CVD-001","high","Ensure vulnerability disclosure contact (security.txt / SECURITY.md)","EU CRA Art. 14 active-exploit reporting is mandatory since 11 Sep 2026.","(project root)",null,"Verify /.well-known/security.txt is live","Click 'Download security.txt' above and publish at https://yourdomain/.well-known/security.txt","CRA Annex I Part II","EN 18031-1 VUL");
+
+  const rank = { critical: 0, high: 1, medium: 2, low: 3 };
+  findings.sort((a, b) => rank[a.sev] - rank[b.sev]);
+  return { findings, comps };
+}
+
+function runAudit(explicitFiles) {
+  const files = explicitFiles || loadedFiles || [{ name: document.getElementById("filename").value || "config.txt", text: document.getElementById("codeInput").value }];
+  if (!files[0].text.trim()) return alert("Paste a firmware config or click one of the real examples first.");
+  lastAudit = analyzeFiles(files);
+
+  const cnt = s => lastAudit.findings.filter(x => x.sev === s).length;
+  document.getElementById("kpis").innerHTML = `
+    <div class="kpi"><div class="v c-crit">${cnt("critical")}</div><div class="l">Critical</div></div>
+    <div class="kpi"><div class="v c-high">${cnt("high")}</div><div class="l">High</div></div>
+    <div class="kpi"><div class="v c-med">${cnt("medium")}</div><div class="l">Medium</div></div>
+    <div class="kpi"><div class="v c-ok">${lastAudit.comps.length}</div><div class="l">SBOM Components</div></div>`;
+
+  document.getElementById("findingsList").innerHTML = lastAudit.findings.map(f => `
+    <div class="finding ${f.sev}">
+      <div class="fhead">
+        <span class="tag ${f.sev}">${f.sev.toUpperCase()}</span>
+        <span class="tag" style="background:rgba(255,255,255,0.08)">${esc(f.id)}</span>
+        <strong>${esc(f.title)}</strong>
+        <span class="loc">${esc(f.file)}${f.line ? ":" + f.line : ""}</span>
+      </div>
+      <div style="font-size:0.88rem">${esc(f.detail)}</div>
+      <div class="maps">Evidence: <code>${esc(f.ev)}</code> • Maps to: ${esc(f.cra)} · ${esc(f.en)}</div>
+      <pre class="fix">${esc(f.fix)}</pre>
+    </div>`).join("");
+
+  document.getElementById("resultsSection").style.display = "block";
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function dl(name, content, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name; a.click();
+}
+function downloadReport() {
+  if (!lastAudit) return;
+  const lines = ["# cra-fwcheck report (browser pre-check)", "", ...lastAudit.findings.map(f =>
+    `- **[${f.sev.toUpperCase()}] ${f.id}** \`${f.file}${f.line?":"+f.line:""}\` — ${f.title}\n  - ${f.detail} (${f.cra} / ${f.en})\n  - Fix: \`${f.fix.replace(/\n/g, "; ")}\``
+  ), "", "_Engineering pre-check only; not legal advice or a Notified Body certificate._"];
+  dl("cra-fwcheck-report.md", lines.join("\n"), "text/markdown");
+}
+function downloadSbom() {
+  if (!lastAudit) return;
+  const sbom = {
+    bomFormat: "CycloneDX", specVersion: "1.5", version: 1,
+    metadata: { timestamp: new Date().toISOString(), tools: { components: [{ type: "application", name: "cra-fwcheck-web", version: "0.2.0" }] } },
+    components: lastAudit.comps.map(c => ({ type: "library", name: c.name, version: c.version, purl: c.purl }))
+  };
+  dl("sbom.cdx.json", JSON.stringify(sbom, null, 2), "application/json");
+}
+function downloadSecurityTxt() {
+  const d = prompt("Your company domain (e.g. example.com):", "example.com") || "example.com";
+  const txt = `Contact: mailto:security@${d}\nExpires: ${new Date().getFullYear()+1}-12-31T23:59:59Z\nPreferred-Languages: en\nPolicy: https://${d}/security\nCanonical: https://${d}/.well-known/security.txt\n`;
+  dl("security.txt", txt, "text/plain");
+}
+function copyCli() {
+  navigator.clipboard.writeText(document.getElementById("cliCmd").textContent);
+  alert("CLI command copied!");
+}
+
+// Auto-load real ESP-Matter example on first paint so visitors immediately see real output!
+loadExample("esp");
+</script>
+</body>
+</html>

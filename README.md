@@ -1,13 +1,14 @@
 # cra-fwcheck
 
-**Is your ESP32 / Zephyr / Arduino firmware ready for the EU Cyber Resilience Act and RED EN 18031?**
+**Try it instantly in your browser (zero upload, 100% client-side): https://uncausedx.github.io/cra-fwcheck/**
 
-`cra-fwcheck` is a free, offline command-line checker that reads your firmware project's
-*configuration* (`sdkconfig`, `dependencies.lock`, `platformio.ini`, `prj.conf`, headers) and tells you, with file
+**Is your ESP32 / STM32 / Zephyr / Arduino firmware ready for the EU Cyber Resilience Act and RED EN 18031?**
+
+`cra-fwcheck` is a free, offline command-line & browser checker that reads your firmware project's
+*configuration* (`sdkconfig`, `dependencies.lock`, `platformio.ini`, `prj.conf`, `*.ioc`, `mbedtls_config.h`, `FreeRTOSConfig.h`, headers) and tells you, with file
 and line numbers, what an EN 18031 test lab or CRA assessment is likely to flag — before you pay for the lab.
 
-It also writes a **CycloneDX 1.5 SBOM**, a **SARIF** file for GitHub code scanning, and starter
-`SECURITY.md` / `security.txt` files.
+It also writes a **CycloneDX 1.5 SBOM**, a **SARIF** file for GitHub code scanning, a **CRA Annex VII technical-file checklist** (`--annex7`), and starter `SECURITY.md` / `security.txt` files.
 
 ```text
 $ cra-fwcheck docs/examples/esp-matter-light/input
@@ -49,7 +50,7 @@ No dependencies beyond Python 3.9+. Runs fully offline; your code never leaves y
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: UncausedX/cra-fwcheck@v0.1.0
+- uses: UncausedX/cra-fwcheck@v0.2.0
   with:
     path: .
     fail-on: critical      # or high / medium / never
@@ -63,8 +64,9 @@ Findings show up in the repository's **Security → Code scanning** tab (SARIF u
 |---|---|
 | ESP-IDF | Secure Boot, Flash Encryption (and DEVELOPMENT mode), NVS encryption, OTA anti-rollback, HTTP OTA allowed, TLS verification disabled, JTAG left open, ROM download mode, debug shells, verbose logs |
 | PlatformIO / Arduino | Hardcoded passwords/tokens, empty admin passwords, `setInsecure()`, `MBEDTLS_SSL_VERIFY_NONE`, plaintext MQTT, HTTP firmware URLs, legacy ESP8266 targets |
-| Zephyr | MCUboot signing with the public sample keys, no verified boot, shell enabled |
-| Governance | Missing vulnerability disclosure policy (`SECURITY.md` / `security.txt`) |
+| Zephyr / nRF Connect | MCUboot / sysbuild signing with public sample keys, no verified boot, BLE peripheral without `CONFIG_BT_SMP`, shell enabled |
+| STM32Cube / mbedTLS / FreeRTOS | STM32CubeMX `.ioc` SWD/JTAG debug pins + firmware package SBOM, deprecated TLS 1.0/1.1, weak DES/RC4 ciphers, FreeRTOS stack overflow check disabled |
+| Governance & Annex VII | Missing vulnerability disclosure policy (`SECURITY.md` / `security.txt`), starter CRA Annex VII checklist (`--annex7`) |
 | SBOM | Components from ESP-IDF `dependencies.lock` / `idf_component.yml` and PlatformIO `platform` / `lib_deps` |
 
 Each finding maps (indicatively) to a CRA Annex I requirement and an EN 18031-1 mechanism family, with a concrete
@@ -72,13 +74,13 @@ fix. Enabling Secure Boot / Flash Encryption burns eFuses irreversibly — alway
 
 ## Outputs
 
-`cra-report/report.md` · `report.json` · `report.sarif` · `sbom.cdx.json` · (`--templates example.com`) `SECURITY.md`, `security.txt`
+`cra-report/report.md` · `report.json` · `report.sarif` · `sbom.cdx.json` · (`--annex7`) `CRA_ANNEX_VII_CHECKLIST.md` · (`--templates example.com`) `SECURITY.md`, `security.txt`
 
 ## Roadmap
 
-- STM32Cube / NXP MCUXpresso / nRF Connect SDK rules
+- NXP MCUXpresso / PIC / Renesas RA rules
 - Exact component versions from build artifacts (ELF / `project_description.json`)
-- VEX output and CRA Annex VII technical-file skeleton
+- VEX output and automated multi-release history dashboard
 
 Want a rule for your stack, or a hosted/team version? Open an issue — feedback decides what gets built next.
 

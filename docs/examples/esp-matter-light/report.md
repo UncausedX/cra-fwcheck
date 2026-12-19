@@ -1,7 +1,7 @@
 # cra-fwcheck report
 
-- **Scanned:** `input` (3 files, detected: esp-idf)
-- **Date:** 2026-12-19 · cra-fwcheck 0.1.0
+- **Scanned:** `input` (4 files, detected: esp-idf)
+- **Date:** 2026-12-20 · cra-fwcheck 0.2.0
 - **Findings:** 2 critical / 3 high / 2 medium
 
 ## Key dates
